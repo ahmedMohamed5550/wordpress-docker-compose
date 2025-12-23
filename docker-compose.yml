@@ -1,0 +1,61 @@
+version: "3.9" # specify docker-compose version
+# build wordpress with mysql database
+services:
+# database service (first layer) for wordpress
+  mysql_database:
+    image: mysql:8.0
+    container_name: mysql_database
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 1234
+      MYSQL_DATABASE: wp_db
+      MYSQL_USER: wp_user
+      MYSQL_PASSWORD: 1234
+    volumes:
+      - mysql:/var/lib/mysql
+    networks:
+      - wp_network
+# wordpress service (second layer)
+  wordpress:
+    image: wordpress:latest
+    container_name: wordpress
+    depends_on:
+      - mysql_database
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: mysql_database:3306
+      WORDPRESS_DB_USER: wp_user
+      WORDPRESS_DB_PASSWORD: 1234
+      WORDPRESS_DB_NAME: wp_db
+    volumes:
+      - ./:/var/www/html  # or - ./wp-content:/var/www/html/wp-content to persist only wp-content
+    networks:
+      - wp_network
+  # phpmyadmin service (third layer) to manage mysql database
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin
+    depends_on:
+      - mysql_database
+    restart: always
+    ports:
+      - "8081:80"
+    environment:
+      # PMA_HOST defines the MySQL server hostname that phpMyAdmin will connect to.
+      # It uses the Docker service name (mysql_database) as an internal DNS,
+      # not a database username. The database user is chosen when logging in.
+      # MySQL server hostname (Docker service name), not the database user
+      PMA_HOST: mysql_database
+      MYSQL_ROOT_PASSWORD: 1234
+    networks:
+      - wp_network
+
+# define volume for mysql database persistence
+volumes:
+  mysql: {}
+# define network for the services
+networks:
+  wp_network:
+    driver: bridge
